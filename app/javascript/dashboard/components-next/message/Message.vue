@@ -43,6 +43,8 @@ import CSATBubble from './bubbles/CSAT.vue';
 import FormBubble from './bubbles/Form.vue';
 import VoiceCallBubble from './bubbles/VoiceCall.vue';
 import WhatsappFlowResponseBubble from './bubbles/WhatsappFlowResponse.vue';
+import CardsBubble from 'dashboard/fork/CardsBubble.vue';
+import { rendersAsProductCards } from 'dashboard/fork/productCards';
 import WhatsappReferral from './bubbles/Text/WhatsappReferral.vue';
 
 import MessageError from './MessageError.vue';
@@ -328,6 +330,11 @@ const componentToRender = computed(() => {
 
   if (props.contentAttributes?.whatsappFlowResponse) {
     return WhatsappFlowResponseBubble;
+  }
+
+  // Zasmate fork: product cards get their own bubble (dashboard/fork/productCards.js).
+  if (rendersAsProductCards(props.contentType, props.contentAttributes)) {
+    return CardsBubble;
   }
 
   if (props.contentType === CONTENT_TYPES.INPUT_CSAT) {
