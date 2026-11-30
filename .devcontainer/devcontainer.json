@@ -21,8 +21,6 @@
   },
   "extensions": [
     "Shopify.ruby-lsp",
-    "misogi.ruby-rubocop",
-    "davidpallinder.rails-test-runner",
     "github.copilot",
     "mrmlnc.vscode-duplicate"
   ],
