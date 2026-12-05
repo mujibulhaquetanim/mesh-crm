@@ -84,4 +84,75 @@ RSpec.describe Custom::FacebookAdReferral do
       expect(message.content_attributes).not_to have_key('referral')
     end
   end
+
+  describe 'bare referral held for the next message' do
+    before do
+      stub_request(:post, /graph.facebook.com/)
+      allow(Koala::Facebook::API).to receive(:new).and_return(fb_object)
+      allow(fb_object).to receive(:get_object).and_return({ name: 'Sample Customer' }.with_indifferent_access)
+    end
+
+    let!(:facebook_channel) { create(:channel_facebook_page, page_id: '117172741761305') }
+    let(:fb_object) { double }
+    let(:hold_key) { "custom:fb_ad_referral:#{facebook_channel.inbox.id}:3383290475046708" }
+
+    after { Redis::Alfred.delete(hold_key) }
+
+    def build_message(json)
+      parser = Integrations::Facebook::MessageParser.new(json)
+      Messages::Facebook::MessageBuilder.new(parser, facebook_channel.inbox).perform
+      facebook_channel.inbox.messages.order(:id).last
+    end
+
+    it 'holds a bare referral for 24 hours and attaches it to the next incoming message only once' do
+      Custom::FacebookReferralHoldJob.perform_now(payload(referral: ad_referral))
+      expect(Redis::Alfred.ttl(hold_key)).to be_between(1, 86_400)
+
+      first = build_message(payload(message: { mid: 'h1', text: 'price?' }))
+      expect(first.content_attributes['referral']['ad_id']).to eq('120000000001')
+
+      second = build_message(payload(message: { mid: 'h2', text: 'and black?' }))
+      expect(second.content_attributes).not_to have_key('referral')
+    end
+
+    it 'lets a referral on the message itself win, and consumes the held one' do
+      Custom::FacebookReferralHoldJob.perform_now(payload(referral: ad_referral.merge(ad_id: '999')))
+      message = build_message(payload(message: { mid: 'h3', text: 'price?', referral: ad_referral }))
+      expect(message.content_attributes['referral']['ad_id']).to eq('120000000001')
+      expect(Redis::Alfred.get(hold_key)).to be_nil
+    end
+
+    it 'ignores a bare referral for a page no inbox has' do
+      json = { messaging: { sender: { id: '3383290475046708' }, recipient: { id: '000' }, referral: ad_referral } }.to_json
+      expect { Custom::FacebookReferralHoldJob.perform_now(json) }.not_to raise_error
+      expect(Redis::Alfred.get(hold_key)).to be_nil
+    end
+
+    it 'registers a :referral hook with the Messenger bot' do
+      expect(Facebook::Messenger::Bot.hooks).to have_key(:referral)
+    end
+  end
+
+  describe 'page subscription' do
+    let(:channel) do
+      allow(Facebook::Messenger::Subscriptions).to receive(:subscribe).and_return(true)
+      create(:channel_facebook_page)
+    end
+
+    it 'adds messaging_referrals and keeps every upstream field' do
+      channel
+      expect(Facebook::Messenger::Subscriptions).to receive(:subscribe).with(
+        hash_including(subscribed_fields: match_array(%w[messages message_deliveries message_echoes message_reads standby
+                                                         messaging_handovers messaging_postbacks messaging_referrals]))
+      )
+      channel.subscribe
+    end
+
+    it 'resubscribes every Facebook Page channel once' do
+      allow(Facebook::Messenger::Subscriptions).to receive(:subscribe).and_return(true)
+      create_list(:channel_facebook_page, 2)
+      expect(Facebook::Messenger::Subscriptions).to receive(:subscribe).twice
+      expect(described_class.resubscribe_all).to eq(2)
+    end
+  end
 end
