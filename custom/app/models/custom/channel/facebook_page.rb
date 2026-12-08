@@ -43,7 +43,30 @@
 # been taken" message twice. Deleting upstream's validator instead would be a
 # core-flow edit, which this fork does not make.
 module Custom::Channel::FacebookPage
+  # Upstream's `subscribe` field list, copied: upstream builds it inline, so
+  # the overlay must restate it to add one field. ⚠ On every upstream sync,
+  # compare this with app/models/channel/facebook_page.rb#subscribe.
+  UPSTREAM_SUBSCRIBED_FIELDS = %w[
+    messages message_deliveries message_echoes message_reads standby messaging_handovers messaging_postbacks
+  ].freeze
+
   def self.prepended(base)
     base.validates :page_id, uniqueness: true
+  end
+
+  # Facebook ad context (agentic-str spec 2026-11-04 §5.1): Meta includes a
+  # click-to-Messenger ad's `referral` on the customer's first message only
+  # when the Page subscription has BOTH `messages` and `messaging_referrals`,
+  # and sends a re-entry from an ad only as a `messaging_referrals` event.
+  # See custom/app/services/custom/facebook_ad_referral.rb.
+  def subscribe
+    # ref https://developers.facebook.com/docs/messenger-platform/reference/webhook-events
+    Facebook::Messenger::Subscriptions.subscribe(
+      access_token: page_access_token,
+      subscribed_fields: UPSTREAM_SUBSCRIBED_FIELDS + %w[messaging_referrals]
+    )
+  rescue StandardError => e
+    Rails.logger.debug { "Rescued: #{e.inspect}" }
+    true
   end
 end
