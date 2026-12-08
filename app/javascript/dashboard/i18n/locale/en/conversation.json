@@ -16,7 +16,7 @@
     "UNVERIFIED_VISITOR": {
       "BADGE": "Unverified",
       "TITLE": "Unverified visitor",
-      "DESCRIPTION": "Your website did not send a verified identity for this chat, so Chatwoot cannot confirm who this visitor is.",
+      "DESCRIPTION": "Your website did not send a verified identity for this chat, so Zasmate cannot confirm who this visitor is.",
       "ADVICE": "Do not open links or log in from this chat. Confirm who the visitor is before you share account details."
     },
     "NO_MESSAGE_1": "Uh oh! Looks like there are no messages from customers in your inbox.",
