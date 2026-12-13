@@ -138,6 +138,13 @@ RSpec.describe Custom::GenericTemplateCardsSend do
   end
 
   describe 'on Instagram through a Page' do
+    # This send signs each Graph call with an appsecret_proof built from
+    # FB_APP_SECRET. Unset, GlobalConfigService.load returns nil (not its ''
+    # default), OpenSSL::HMAC raises a TypeError, and perform_reply's rescue
+    # swallows it, so nothing is posted. A developer .env sets the secret and
+    # CI has none: without this the examples passed locally and failed in CI.
+    around { |example| with_modified_env(FB_APP_SECRET: 'spec-fb-app-secret') { example.run } }
+
     let(:inbox) do
       create(:inbox, channel: create(:channel_instagram_fb_page, account: account, instagram_id: 'ig-2'),
                      account: account, greeting_enabled: false)
