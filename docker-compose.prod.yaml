@@ -143,8 +143,14 @@ services:
     # service name. Publishing 3000 on the host would expose Chatwoot directly
     # and route around the SSO lockdown.
     command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']
+    # Private CA + name for the DB box (agentic-str guide 14): the DB URL names
+    # `db.internal` and verifies against /etc/db-ca/ca.crt. A DIRECTORY bind so a
+    # missing host file degrades to an empty dir instead of Docker creating a
+    # root-owned directory named like the file. Harmless until the URL changes.
+    extra_hosts: ['db.internal:10.66.0.2']
     volumes:
       - prod_storage:/app/storage
+      - ./db-ca:/etc/db-ca:ro
     healthcheck:
       test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/api || exit 1']
       interval: 30s
@@ -160,8 +166,10 @@ services:
       redis:
         condition: service_healthy
     command: ['bundle', 'exec', 'sidekiq', '-C', 'config/sidekiq.yml']
+    extra_hosts: ['db.internal:10.66.0.2']
     volumes:
       - prod_storage:/app/storage
+      - ./db-ca:/etc/db-ca:ro
     restart: unless-stopped
     networks: [internal, mesh]
 
